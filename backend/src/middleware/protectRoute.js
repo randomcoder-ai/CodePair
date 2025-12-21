@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/express";
 import User from "../models/User.js";
 
 export const protectRoute = [
-  requireAuth(),
+  requireAuth({ signInUrl: null }), // Disable redirect for API routes
   async (req, res, next) => {
     try {
       const clerkId = req.auth().userId;
