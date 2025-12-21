@@ -17,28 +17,54 @@ import aiRoutes from "./routes/aiRoutes.js";
 
 const app = express();
 const httpServer = createServer(app);
+
+// Socket.IO configuration with CORS
 const io = new Server(httpServer, {
   cors: {
     origin: ENV.CLIENT_URL || "*",
     credentials: true,
+    methods: ["GET", "POST"]
   },
+  transports: ['websocket', 'polling']
 });
 
 const __dirname = path.resolve();
 
-// middleware
+// Middleware
 app.use(express.json());
-app.use(cors({ origin: ENV.CLIENT_URL || "*", credentials: true }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cors({ 
+  origin: ENV.CLIENT_URL || "*", 
+  credentials: true 
+}));
+
+// Health check BEFORE authentication middleware
+app.get("/health", (req, res) => {
+  res.status(200).json({ 
+    msg: "api is up and running",
+    timestamp: new Date().toISOString(),
+    env: ENV.NODE_ENV,
+    port: ENV.PORT || 3000
+  });
+});
+
+// Apply Clerk middleware
 app.use(clerkMiddleware());
 
+// API Routes
 app.use("/api/inngest", serve({ client: inngest, functions }));
 app.use("/api/auth", authRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/ai", aiRoutes);
 
-app.get("/health", (req, res) => {
-  res.status(200).json({ msg: "api is up and running" });
+// 404 handler for undefined routes
+app.use((req, res) => {
+  res.status(404).json({ 
+    message: "Route not found",
+    path: req.path,
+    method: req.method
+  });
 });
 
 // Socket.io connection handling
@@ -67,33 +93,31 @@ io.on("connection", (socket) => {
   });
 });
 
-// Serve static files in production
-if (ENV.NODE_ENV === "production") {
-  app.use(express.static(path.join(__dirname, "frontend/dist")));
-
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "frontend", "dist", "index.html"));
-  });
-}
-
 const startServer = async () => {
   try {
     await connectDB();
     
-    // For local development only
-    if (ENV.NODE_ENV !== "production") {
-      httpServer.listen(ENV.PORT || 3000, () => console.log("Server is running on port:", ENV.PORT || 3000));
-    }
+    const PORT = ENV.PORT || 10000;
+    httpServer.listen(PORT, "0.0.0.0", () => {
+      console.log("=".repeat(50));
+      console.log(`🚀 Server is running on port: ${PORT}`);
+      console.log(`📡 Environment: ${ENV.NODE_ENV}`);
+      console.log(`🔗 CLIENT_URL: ${ENV.CLIENT_URL || "Not set"}`);
+      console.log(`✅ Routes registered:`);
+      console.log(`   - GET  /health`);
+      console.log(`   - *    /api/auth/*`);
+      console.log(`   - *    /api/chat/*`);
+      console.log(`   - *    /api/sessions/*`);
+      console.log(`   - *    /api/ai/*`);
+      console.log(`   - POST /api/inngest`);
+      console.log("=".repeat(50));
+    });
   } catch (error) {
     console.error("💥 Error starting the server", error);
     process.exit(1);
   }
 };
 
-// Start server for local development
-if (ENV.NODE_ENV !== "production") {
-  startServer();
-}
+startServer();
 
-// IMPORTANT: Export for Vercel serverless
 export default app;
