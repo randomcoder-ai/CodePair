@@ -1,9 +1,10 @@
 import { io } from "socket.io-client";
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 
+  (import.meta.env.PROD ? window.location.origin : "http://localhost:3000");
 
 export const socket = io(BACKEND_URL, {
-  autoConnect: false, // We'll connect manually when entering a session
+  autoConnect: false,
   withCredentials: true,
 });
 

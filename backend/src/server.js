@@ -19,7 +19,7 @@ const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: ENV.CLIENT_URL,
+    origin: ENV.CLIENT_URL || "*",
     credentials: true,
   },
 });
@@ -28,9 +28,8 @@ const __dirname = path.resolve();
 
 // middleware
 app.use(express.json());
-// credentials:true meaning?? => server allows a browser to include cookies on request
-app.use(cors({ origin: ENV.CLIENT_URL, credentials: true }));
-app.use(clerkMiddleware()); // this adds auth field to request object: req.auth()
+app.use(cors({ origin: ENV.CLIENT_URL || "*", credentials: true }));
+app.use(clerkMiddleware());
 
 app.use("/api/inngest", serve({ client: inngest, functions }));
 app.use("/api/auth", authRoutes);
@@ -42,54 +41,59 @@ app.get("/health", (req, res) => {
   res.status(200).json({ msg: "api is up and running" });
 });
 
-// Socket.io connection handling for real-time code synchronization
+// Socket.io connection handling
 io.on("connection", (socket) => {
   console.log("User connected:", socket.id);
 
-  // Join a specific session room
   socket.on("join-session", (sessionId) => {
     socket.join(sessionId);
     console.log(`User ${socket.id} joined session ${sessionId}`);
   });
 
-  // Handle code changes
   socket.on("code-change", ({ sessionId, code, userId }) => {
-    // Broadcast to all other users in the session
     socket.to(sessionId).emit("code-update", { code, userId });
   });
 
-  // Handle language changes
   socket.on("language-change", ({ sessionId, language, userId }) => {
     socket.to(sessionId).emit("language-update", { language, userId });
   });
 
-  // Handle output updates
   socket.on("output-change", ({ sessionId, output, userId }) => {
     socket.to(sessionId).emit("output-update", { output, userId });
   });
 
-  // Handle disconnection
   socket.on("disconnect", () => {
     console.log("User disconnected:", socket.id);
   });
 });
 
-// make our app ready for deployment
+// Serve static files in production
 if (ENV.NODE_ENV === "production") {
-  app.use(express.static(path.join(__dirname, "../frontend/dist")));
+  app.use(express.static(path.join(__dirname, "frontend/dist")));
 
-  app.get("/{*any}", (req, res) => {
-    res.sendFile(path.join(__dirname, "../frontend", "dist", "index.html"));
+  app.get("*", (req, res) => {
+    res.sendFile(path.join(__dirname, "frontend", "dist", "index.html"));
   });
 }
 
 const startServer = async () => {
   try {
     await connectDB();
-    httpServer.listen(ENV.PORT, () => console.log("Server is running on port:", ENV.PORT));
+    
+    // For local development only
+    if (ENV.NODE_ENV !== "production") {
+      httpServer.listen(ENV.PORT || 3000, () => console.log("Server is running on port:", ENV.PORT || 3000));
+    }
   } catch (error) {
     console.error("💥 Error starting the server", error);
+    process.exit(1);
   }
 };
 
-startServer();
+// Start server for local development
+if (ENV.NODE_ENV !== "production") {
+  startServer();
+}
+
+// IMPORTANT: Export for Vercel serverless
+export default app;
