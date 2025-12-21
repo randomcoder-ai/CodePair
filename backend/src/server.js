@@ -21,6 +21,7 @@ const httpServer = createServer(app);
 // Allowed origins for CORS
 const allowedOrigins = [
   "https://code-pair-eq48gkhn1-ayush-pandeys-projects-753ea1bb.vercel.app",
+  "https://code-pair-mhq85p3fr-ayush-pandeys-projects-753ea1bb.vercel.app",
   "https://codepair.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
