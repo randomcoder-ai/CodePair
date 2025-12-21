@@ -18,10 +18,18 @@ import aiRoutes from "./routes/aiRoutes.js";
 const app = express();
 const httpServer = createServer(app);
 
-// Socket.IO configuration with CORS
+// FIXED: Specific origins instead of wildcard
+const allowedOrigins = [
+  "https://code-pair-eq48gkhn1-ayush-pandeys-projects-753ea1bb.vercel.app",
+  "https://codepair.vercel.app", // Add your production domain
+  "http://localhost:5173", // Local development
+  "http://localhost:3000"
+];
+
+// Socket.IO configuration with specific origins
 const io = new Server(httpServer, {
   cors: {
-    origin: ENV.CLIENT_URL || "*",
+    origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "POST"]
   },
@@ -33,9 +41,22 @@ const __dirname = path.resolve();
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// FIXED: Specific CORS configuration
 app.use(cors({ 
-  origin: ENV.CLIENT_URL || "*", 
-  credentials: true 
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.indexOf(origin) === -1) {
+      const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
+      return callback(new Error(msg), false);
+    }
+    return callback(null, true);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 // Health check BEFORE authentication middleware
@@ -44,7 +65,7 @@ app.get("/health", (req, res) => {
     msg: "api is up and running",
     timestamp: new Date().toISOString(),
     env: ENV.NODE_ENV,
-    port: ENV.PORT || 3000
+    port: ENV.PORT || 10000
   });
 });
 
@@ -69,11 +90,11 @@ app.use((req, res) => {
 
 // Socket.io connection handling
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  console.log("✅ User connected:", socket.id);
 
   socket.on("join-session", (sessionId) => {
     socket.join(sessionId);
-    console.log(`User ${socket.id} joined session ${sessionId}`);
+    console.log(`✅ User ${socket.id} joined session ${sessionId}`);
   });
 
   socket.on("code-change", ({ sessionId, code, userId }) => {
@@ -89,7 +110,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
+    console.log("❌ User disconnected:", socket.id);
   });
 });
 
@@ -102,14 +123,7 @@ const startServer = async () => {
       console.log("=".repeat(50));
       console.log(`🚀 Server is running on port: ${PORT}`);
       console.log(`📡 Environment: ${ENV.NODE_ENV}`);
-      console.log(`🔗 CLIENT_URL: ${ENV.CLIENT_URL || "Not set"}`);
-      console.log(`✅ Routes registered:`);
-      console.log(`   - GET  /health`);
-      console.log(`   - *    /api/auth/*`);
-      console.log(`   - *    /api/chat/*`);
-      console.log(`   - *    /api/sessions/*`);
-      console.log(`   - *    /api/ai/*`);
-      console.log(`   - POST /api/inngest`);
+      console.log(`🔗 Allowed Origins: ${allowedOrigins.join(", ")}`);
       console.log("=".repeat(50));
     });
   } catch (error) {
