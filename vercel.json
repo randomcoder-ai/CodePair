@@ -2,10 +2,6 @@
   "version": 2,
   "builds": [
     {
-      "src": "backend/src/server.js",
-      "use": "@vercel/node"
-    },
-    {
       "src": "frontend/package.json",
       "use": "@vercel/static-build",
       "config": {
@@ -15,19 +11,14 @@
   ],
   "routes": [
     {
-      "src": "/api/(.*)",
-      "dest": "backend/src/server.js"
-    },
-    {
-      "src": "/socket.io/(.*)",
-      "dest": "backend/src/server.js"
-    },
-    {
       "src": "/(.*)",
       "dest": "frontend/dist/$1"
     }
   ],
   "env": {
-    "NODE_ENV": "production"
+    "VITE_CLERK_PUBLISHABLE_KEY": "pk_test_ZGlzdGluY3Qtd2hhbGUtMjMuY2xlcmsuYWNjb3VudHMuZGV2JA",
+    "VITE_API_URL": "https://codepair-4u7v.onrender.com/api",
+    "VITE_BACKEND_URL": "https://codepair-4u7v.onrender.com",
+    "VITE_STREAM_API_KEY": "h37kbz7t8uqs"
   }
 }

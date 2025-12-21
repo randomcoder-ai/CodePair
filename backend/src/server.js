@@ -18,22 +18,22 @@ import aiRoutes from "./routes/aiRoutes.js";
 const app = express();
 const httpServer = createServer(app);
 
-// FIXED: Specific origins instead of wildcard
+// Allowed origins for CORS
 const allowedOrigins = [
   "https://code-pair-eq48gkhn1-ayush-pandeys-projects-753ea1bb.vercel.app",
-  "https://codepair.vercel.app", // Add your production domain
-  "http://localhost:5173", // Local development
-  "http://localhost:3000"
+  "https://codepair.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:3000",
 ];
 
-// Socket.IO configuration with specific origins
+// Socket.IO configuration
 const io = new Server(httpServer, {
   cors: {
     origin: allowedOrigins,
     credentials: true,
-    methods: ["GET", "POST"]
+    methods: ["GET", "POST"],
   },
-  transports: ['websocket', 'polling']
+  transports: ["websocket", "polling"],
 });
 
 const __dirname = path.resolve();
@@ -42,30 +42,32 @@ const __dirname = path.resolve();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// FIXED: Specific CORS configuration
-app.use(cors({ 
-  origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl)
-    if (!origin) return callback(null, true);
-    
-    if (allowedOrigins.indexOf(origin) === -1) {
-      const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
-      return callback(new Error(msg), false);
-    }
-    return callback(null, true);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
+// CORS configuration
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      // Allow requests with no origin (mobile apps, curl, etc.)
+      if (!origin) return callback(null, true);
 
-// Health check BEFORE authentication middleware
+      if (allowedOrigins.indexOf(origin) !== -1) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  })
+);
+
+// Health check endpoint
 app.get("/health", (req, res) => {
-  res.status(200).json({ 
+  res.status(200).json({
     msg: "api is up and running",
     timestamp: new Date().toISOString(),
     env: ENV.NODE_ENV,
-    port: ENV.PORT || 10000
+    port: ENV.PORT || 10000,
   });
 });
 
@@ -79,12 +81,12 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/ai", aiRoutes);
 
-// 404 handler for undefined routes
+// 404 handler
 app.use((req, res) => {
-  res.status(404).json({ 
+  res.status(404).json({
     message: "Route not found",
     path: req.path,
-    method: req.method
+    method: req.method,
   });
 });
 
@@ -114,10 +116,11 @@ io.on("connection", (socket) => {
   });
 });
 
+// Start server
 const startServer = async () => {
   try {
     await connectDB();
-    
+
     const PORT = ENV.PORT || 10000;
     httpServer.listen(PORT, "0.0.0.0", () => {
       console.log("=".repeat(50));
